@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentWatch — AI Governance Dashboard</title>
+
+  <!-- Google Fonts: Inter (UI) + JetBrains Mono (code/numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     LAYOUT SHELL
+══════════════════════════════════════════════════════════════ -->
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <div class="sidebar-logo">
+      <div class="logo-icon">🛡</div>
+      <div>
+        <div class="logo-text">AgentWatch</div>
+        <div class="logo-version">v1.0.0 · MVP</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Monitoring</div>
+
+      <div class="nav-item active" data-view="overview">
+        <span class="nav-icon">📊</span>
+        Overview
+      </div>
+
+      <div class="nav-item" data-view="violations">
+        <span class="nav-icon">⛔</span>
+        Violations
+      </div>
+
+      <div class="nav-item" data-view="audit">
+        <span class="nav-icon">📋</span>
+        Audit Log
+      </div>
+
+      <div class="nav-section-label" style="margin-top:8px;">Links</div>
+
+      <div class="nav-item" onclick="window.open('/docs','_blank')">
+        <span class="nav-icon">📖</span>
+        API Docs
+      </div>
+
+      <div class="nav-item" onclick="window.open('/redoc','_blank')">
+        <span class="nav-icon">📘</span>
+        ReDoc
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="connection-status">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Not connected</span>
+      </div>
+      <button class="btn btn-danger btn-sm" id="btn-disconnect"
+              style="margin-top:10px; width:100%;">
+        Disconnect
+      </button>
+    </div>
+
+  </aside><!-- /sidebar -->
+
+
+  <!-- ── Main area ───────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">☰</button>
+
+      <div style="flex:1;">
+        <div class="topbar-title" id="topbar-title">Overview</div>
+        <div class="topbar-subtitle" id="topbar-subtitle">Platform health at a glance</div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="last-refresh" id="last-refresh">—</span>
+        <button class="btn btn-ghost" id="btn-refresh">
+          <span class="btn-icon">↻</span> Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable content -->
+    <div class="content">
+
+      <!-- ── Auth Banner ───────────────────────────────────────── -->
+      <div class="auth-banner" id="auth-banner" style="display:none;">
+        <h2>🔐 Connect to AgentWatch</h2>
+        <p>
+          Register a new agent to get a JWT token, or paste an existing token
+          to start monitoring. The token is stored in <code>sessionStorage</code>
+          and never sent anywhere except your local FastAPI server.
+        </p>
+
+        <div class="auth-form">
+
+          <!-- Register tab -->
+          <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border);
+                      border-radius:var(--radius-md); padding:18px;">
+            <div style="font-size:13px; font-weight:600; margin-bottom:14px; color:var(--text-primary);">
+              Register a new agent
+            </div>
+
+            <div class="form-row">
+              <div class="input-group">
+                <label>Agent name</label>
+                <input class="input-field" id="reg-name" type="text"
+                       placeholder="my-agent" autocomplete="off">
+              </div>
+              <div class="input-group">
+                <label>Secret (≥12 chars)</label>
+                <input class="input-field" id="reg-secret" type="password"
+                       placeholder="••••••••••••••" autocomplete="new-password">
+              </div>
+            </div>
+
+            <div style="margin: 12px 0 14px;">
+              <label style="font-size:12px; font-weight:500; color:var(--text-secondary);
+                            display:block; margin-bottom:8px;">Allowed tools</label>
+              <div style="display:flex; gap:16px; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+                  <input type="checkbox" class="tool-checkbox" value="calculator" checked> calculator
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+                  <input type="checkbox" class="tool-checkbox" value="weather"> weather
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+                  <input type="checkbox" class="tool-checkbox" value="file_reader"> file_reader
+                </label>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="btn-register">
+              🚀 Register Agent
+            </button>
+          </div>
+
+          <!-- Paste token tab -->
+          <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border);
+                      border-radius:var(--radius-md); padding:18px;">
+            <div style="font-size:13px; font-weight:600; margin-bottom:12px; color:var(--text-primary);">
+              Use an existing token
+            </div>
+            <div class="input-group" style="margin-bottom:10px;">
+              <label>JWT access token</label>
+              <input class="input-field token-field" id="token-display" type="text"
+                     placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…">
+            </div>
+            <p class="auth-hint">
+              Get a token by calling
+              <code>POST /agents/register</code> or from a previous
+              registration response.
+            </p>
+            <button class="btn btn-ghost" id="btn-use-token" style="margin-top:10px;">
+              Apply Token →
+            </button>
+          </div>
+
+        </div><!-- /auth-form -->
+      </div><!-- /auth-banner -->
+
+
+      <!-- ══════════════════════════════════════════════════════
+           VIEW: OVERVIEW
+      ══════════════════════════════════════════════════════ -->
+      <div class="view active" id="view-overview">
+
+        <!-- Stats grid -->
+        <div class="stats-grid">
+
+          <div class="stat-card blue">
+            <span class="stat-icon">🤖</span>
+            <div class="stat-value" id="stat-agents">—</div>
+            <div class="stat-label">Registered Agents</div>
+          </div>
+
+          <div class="stat-card green">
+            <span class="stat-icon">▶</span>
+            <div class="stat-value" id="stat-runs">—</div>
+            <div class="stat-label">Total Runs</div>
+            <div class="stat-sub" id="stat-runs-sub">loading…</div>
+          </div>
+
+          <div class="stat-card purple">
+            <span class="stat-icon">📋</span>
+            <div class="stat-value" id="stat-events">—</div>
+            <div class="stat-label">Audit Events</div>
+          </div>
+
+          <div class="stat-card red">
+            <span class="stat-icon">⛔</span>
+            <div class="stat-value" id="stat-violations">—</div>
+            <div class="stat-label">Violations</div>
+            <div class="stat-sub" id="stat-violations-sub">loading…</div>
+          </div>
+
+          <div class="stat-card orange">
+            <span class="stat-icon">📈</span>
+            <div class="stat-value" id="stat-rate">—</div>
+            <div class="stat-label">Violation Rate</div>
+          </div>
+
+          <div class="stat-card teal">
+            <span class="stat-icon">✅</span>
+            <div class="stat-value" id="stat-completed">—</div>
+            <div class="stat-label">Completed Runs</div>
+          </div>
+
+        </div><!-- /stats-grid -->
+
+        <!-- Tool latency -->
+        <div class="section-header">
+          <div class="section-title">⏱ Tool Latency</div>
+        </div>
+        <div class="latency-grid" id="latency-grid">
+          <div class="latency-card">
+            <div class="latency-header">
+              <span class="skeleton" style="width:80px; height:16px; display:block;"></span>
+            </div>
+            <div class="skeleton" style="height:8px; margin:6px 0;"></div>
+            <div class="skeleton" style="height:8px;"></div>
+          </div>
+        </div>
+
+        <!-- Quick-view: recent violations -->
+        <div class="section-header">
+          <div class="section-title">
+            ⛔ Recent Violations
+            <span class="section-count" id="overview-violations-count">—</span>
+          </div>
+          <button class="btn btn-ghost btn-sm"
+                  onclick="navigateTo('violations')">
+            View all →
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Agent</th>
+                  <th>Tool Attempted</th>
+                  <th>Input</th>
+                  <th>Denial</th>
+                </tr>
+              </thead>
+              <tbody id="overview-violations-tbody">
+                <tr><td colspan="5">
+                  <div class="empty-state">
+                    <span class="empty-icon">✅</span>
+                    <span class="empty-title">No violations yet</span>
+                  </div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /view-overview -->
+
+
+      <!-- ══════════════════════════════════════════════════════
+           VIEW: VIOLATIONS
+      ══════════════════════════════════════════════════════ -->
+      <div class="view" id="view-violations">
+
+        <div class="section-header">
+          <div class="section-title">
+            ⛔ All Governance Violations
+            <span class="section-count" id="violations-count">—</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Event</th>
+                  <th>Agent</th>
+                  <th>Tool Blocked</th>
+                  <th>Attempted Input</th>
+                  <th>Denial Message</th>
+                </tr>
+              </thead>
+              <tbody id="violations-tbody">
+                <tr><td colspan="6">
+                  <div class="empty-state">
+                    <span class="empty-icon">⟳</span>
+                    <span class="empty-title">Loading…</span>
+                  </div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="violations-pagination"></div>
+        </div>
+
+      </div><!-- /view-violations -->
+
+
+      <!-- ══════════════════════════════════════════════════════
+           VIEW: AUDIT LOG
+      ══════════════════════════════════════════════════════ -->
+      <div class="view" id="view-audit">
+
+        <div class="section-header">
+          <div class="section-title">
+            📋 Full Audit Log
+            <span class="section-count" id="audit-count">—</span>
+          </div>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="filters-bar">
+          <label style="font-size:12px; color:var(--text-secondary);">Filter by type:</label>
+          <select class="filter-select" id="audit-filter-type">
+            <option value="">All events</option>
+            <option value="run_start">run_start</option>
+            <option value="tool_call">tool_call</option>
+            <option value="tool_end">tool_end</option>
+            <option value="violation">violation</option>
+            <option value="run_end">run_end</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Event Type</th>
+                  <th>Agent</th>
+                  <th>Tool</th>
+                  <th>Permitted</th>
+                  <th>Input</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody">
+                <tr><td colspan="7">
+                  <div class="empty-state">
+                    <span class="empty-icon">⟳</span>
+                    <span class="empty-title">Loading…</span>
+                  </div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="audit-pagination"></div>
+        </div>
+
+      </div><!-- /view-audit -->
+
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- ── Toast container ──────────────────────────────────────── -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ── Scripts ──────────────────────────────────────────────── -->
+<script src="app.js"></script>
+
+<!-- Populate Overview violations panel from the same data as the full violations view -->
+<!-- <script>
+  // After violations data loads, also render a 5-row preview on the overview page
+  const _origRenderViolations = renderViolations;
+
+  function renderViolations(data) {
+    _origRenderViolations(data);
+
+    // Sync the overview quick-panel
+    const tbody   = document.getElementById('overview-violations-tbody');
+    const counter = document.getElementById('overview-violations-count');
+    if (!tbody) return;
+
+    if (counter) counter.textContent = data.total;
+
+    if (!data.violations || data.violations.length === 0) {
+      tbody.innerHTML = `
+        <tr><td colspan="5">
+          <div class="empty-state" style="padding:20px;">
+            <span class="empty-icon">✅</span>
+            <span class="empty-title">No violations</span>
+          </div>
+        </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.violations.slice(0, 5).map(v => {
+      const inputStr = v.attempted_input
+        ? JSON.stringify(v.attempted_input).slice(0, 50)
+        : '—';
+      return `
+        <tr>
+          <td class="td-mono td-dim">${relativeTime(v.timestamp)}</td>
+          <td>${escHtml(v.agent_name || '—')}</td>
+          <td><span class="badge badge-tool">${escHtml(v.tool_name || '—')}</span></td>
+          <td>
+            <span class="violation-input" style="font-family:var(--font-mono);font-size:11.5px;">
+              ${escHtml(inputStr)}
+            </span>
+          </td>
+          <td style="font-size:12px; color:var(--text-secondary); max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+            ${escHtml((v.denial_message || '').slice(0, 60))}
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  // Kick off a violations pre-load when the overview is active
+  // so the quick-panel is populated without navigating to Violations tab.
+  document.addEventListener('DOMContentLoaded', () => {
+    // After session restore, pre-load violations for overview panel
+    setTimeout(() => {
+      if (state && state.token && state.currentView === 'overview') {
+        fetchViolations(0, 5).then(({ ok, data }) => {
+          if (ok && data) renderViolations(data);
+        });
+      }
+    }, 800);
+  });
+</script> -->
+
+</body>
+</html>
